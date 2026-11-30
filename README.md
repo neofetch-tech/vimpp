@@ -143,12 +143,6 @@ src/
 Design rules: **no allocation in the render path**, **no blocking I/O on keys**,
 **no plugin process** — the three things that make editors slow.
 
-## Roadmap
-
-- [ ] 0.2 — splits (`:vsplit`), marks, `>{`-style text objects, registers view
-- [ ] 0.3 — tree-sitter layer on top of the existing token renderer
-- [ ] 0.4 — LSP client in-process, fuzzy finder (`:find`), internal
-   separator-less line cache for 1M-line buffers (already rope-ready)
 
 ## Try it
 
