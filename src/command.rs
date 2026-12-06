@@ -111,7 +111,28 @@ pub fn execute(app: &mut App, raw: &str) {
             app.set_message("Mapping removed");
         }
         "colorscheme" | "colo" => {
-            app.set_message("Vim++ uses the Nordic color palette");
+            let name = rest.to_ascii_lowercase();
+            let canonical = match name.as_str() {
+                "nordic" => Some("nordic"),
+                "tokyonight" | "tokyo-night" | "tokyo night" => Some("tokyonight"),
+                "catppuccin" | "catppuccin-mocha" | "catppuccin mocha" => Some("catppuccin"),
+                "gruvbox" => Some("gruvbox"),
+                "one-dark" | "onedark" | "one dark" => Some("one-dark"),
+                "dracula" => Some("dracula"),
+                "solarized" | "solarized-dark" | "solarized dark" => Some("solarized"),
+                _ => None,
+            };
+            if let Some(name) = canonical {
+                app.theme = crate::theme::Theme::named(name);
+                app.theme_index = crate::theme::Theme::NAMES
+                    .iter().position(|theme| *theme == name).unwrap_or(0);
+                match crate::config::save_theme(name) {
+                    Ok(()) => app.set_message(format!("Colorscheme: {name} (saved)")),
+                    Err(e) => app.set_message(format!("Colorscheme: {name}; couldn't save: {e}")),
+                }
+            } else {
+                app.set_message("Themes: nordic, tokyonight, catppuccin, gruvbox, one-dark, dracula, solarized");
+            }
         }
         "split" | "sp" | "vsplit" | "vs" => {
             app.set_message("vsplit arrives in 0.2 — buffers & tabs carry the load for now");
@@ -203,7 +224,9 @@ pub fn candidates(cmd: &str) -> Vec<String> {
         let arg = cmd[head.len()..].trim_start();
         match head {
             "set" | "se" | "setlocal" => arg_options(head, arg),
-            "colorscheme" | "colo" => vec!["colorscheme nordic".to_string()],
+            "colorscheme" | "colo" => crate::theme::Theme::NAMES
+                .iter().filter(|name| name.starts_with(arg))
+                .map(|name| format!("{head} {name}")).collect(),
             _ => Vec::new(),
         }
     } else {

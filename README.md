@@ -38,7 +38,7 @@ Yet you keep the Neovim workflow: **modal editing, tabs, `:commands`, and plugin
 - **Syntax highlighting** — built-in zero-dependency lexer for Rust, JS/TS, Python, C, Go, Lua, HTML, CSS, JSON, TOML, Markdown, SQL, YAML, Shell. Token offsets are Unicode-safe.
 - **Insert-mode word completion** — buffer-scoped popup, `<Tab>` accept (as-is), `<C-n>`/`<C-p>` cycle — like the reference screenshot.
 - **Command-line completion popup** — `:set <Tab>` cycles `number`, `relativenumber`, `tabstop`, ...
-- **Theming** — Nordic palette; colors remain overridable from `config.toml`. Set your terminal font to **JetBrains Mono** for the intended typography.
+- **Theming** — Nordic, Tokyo Night, Catppuccin, Gruvbox, One Dark, Dracula, and Solarized Dark. `Shift-T` cycles palettes; `:colorscheme name` selects one directly. The choice is saved in `~/.vimplus/config.toml`. Set your terminal font to **JetBrains Mono** for the intended typography.
 - **Help** — click `[ HELP ]`, press `F1`, or type `:help` for the full in-app guide.
 - **Native Lua plugins** — see below.
 
@@ -54,16 +54,29 @@ No plugins on disk = no plugin cost. Lua is vendored into the binary; `Lua::new(
 
 ## Install
 
+**Linux**:
+
 ```sh
-# build from source (Rust 1.78+)
-git clone https://github.com/neofetch-tech/vimpp && cd vimpp
-cargo build --release
-./target/release/vimpp src/main.rs
+curl -fsSL https://raw.githubusercontent.com/neofetch-tech/vimpp/main/scripts/install-linux.sh | sh
 ```
+
+**macOS (Apple Silicon and Intel)**:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neofetch-tech/vimpp/main/scripts/install-macos.sh | sh
+```
+
+**Windows PowerShell**:
+
+```powershell
+irm https://raw.githubusercontent.com/neofetch-tech/vimpp/main/scripts/install-windows.ps1 | iex
+```
+
+To build from source (Rust 1.78+): `git clone https://github.com/neofetch-tech/vimpp && cd vimpp && cargo run`.
 
 ### Build release files manually
 
-On Linux, run `sh scripts/package-linux.sh`. It creates `dist/vimpp-0.2.0-linux-x86_64.tar.gz` with the executable, README, and license. In Windows PowerShell, run `./scripts/build-windows.ps1`; it creates `dist/vimpp-0.2.0-windows-x86_64.exe`. The version in each filename follows `Cargo.toml`.
+Run `sh scripts/package-linux.sh` on Linux, `sh scripts/package-macos.sh` on macOS, or `./scripts/build-windows.ps1` in Windows PowerShell. Each creates a versioned package under `dist/` for that platform.
 
 To make `vimpp` available as a command, run this in the project folder:
 
@@ -74,7 +87,7 @@ vimpp src/main.rs
 
 Cargo installs it in `~/.cargo/bin` (Windows: `%USERPROFILE%\.cargo\bin`). If the terminal cannot find `vimpp`, add that folder to `PATH` and reopen the terminal.
 
-## Keys (v0.2 cheat sheet)
+## Keys (v0.4 cheat sheet)
 
 | Mode | Keys |
 |---|---|
@@ -135,7 +148,7 @@ src/
 ├── lua.rs               # Lua host (vendored Lua 5.1, single process)
 ├── explorer.rs          # sidebar file tree
 ├── highlight.rs         # Unicode-safe token lexer, 14 languages
-├── theme.rs             # Nordic palette + user overrides
+├── theme.rs             # seven palettes + user overrides
 ├── ui.rs                # ratatui rendering, tabs, popups, status line
 └── vimplus_bootstrap.lua # the `vimpp` API exposed to user scripts
 ```
@@ -156,14 +169,17 @@ Press `F1` (or click `[ HELP ]`) to see all controls. A quick editor walkthrough
 
 ## GitHub builds and releases
 
-`.github/workflows/build.yml` builds Windows and Linux binaries on every push. To publish downloadable assets, push a version tag after updating the package version in `Cargo.toml`:
+`.github/workflows/build.yml` builds Linux, macOS (Apple Silicon and Intel), and Windows binaries on every push. To publish downloadable assets for version 0.4.0, run:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git add -A
+git commit -m "Release Vim++ 0.4.0"
+git tag v0.4.0
+git push origin main
+git push origin v0.4.0
 ```
 
-The workflow creates a GitHub Release with versioned Linux `.tar.gz` and Windows `.exe` files. View build logs in the repository's **Actions** tab.
+The workflow creates a GitHub Release with Linux, macOS, and Windows downloads. View build logs in the repository's **Actions** tab.
 
 ## License
 

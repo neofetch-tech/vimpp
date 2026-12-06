@@ -20,7 +20,7 @@ pub fn config_dir() -> PathBuf {
 /// Load config.toml if present; overrides land on the Theme + Options.
 pub fn load(app: &mut App) {
     let path = config_dir().join("config.toml");
-    let Ok(text) = std::fs::read_to_string(&path) else {
+      let Ok(text) = std::fs::read_to_string(&path) else {
         return; // zero config is a perfectly valid config
     };
     let mut overrides = HashMap::new();
@@ -51,12 +51,53 @@ pub fn load(app: &mut App) {
                     app.options.tabstop = n.clamp(1, 16);
                 }
             }
+            "theme" => {
+                let name = value.to_ascii_lowercase();
+                if crate::theme::Theme::NAMES.contains(&name.as_str()) {
+                    app.theme = crate::theme::Theme::named(&name);
+                    app.theme_index = crate::theme::Theme::NAMES
+                        .iter()
+                        .position(|theme| *theme == name)
+                        .unwrap_or(0);
+                }
+            }
             _ => {
                 overrides.insert(key, value);
             }
         }
     }
     app.theme.apply_overrides(&overrides);
+}
+
+/// Remember the selected palette in the user's config for the next launch.
+pub fn save_theme(name: &str) -> std::io::Result<()> {
+    let path = config_dir().join("config.toml");
+    let mut lines: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let mut found = false;
+    lines.retain_mut(|line| {
+        let trimmed = line.trim();
+        let is_theme = trimmed
+            .split_once('=')
+            .is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case("theme"));
+        if !is_theme {
+            return true;
+        }
+        if found {
+            return false;
+        }
+        *line = format!("theme = \"{name}\"");
+        found = true;
+        true
+    });
+    if !found {
+        lines.push(format!("theme = \"{name}\""));
+    }
+    std::fs::create_dir_all(config_dir())?;
+    std::fs::write(path, format!("{}\n", lines.join("\n")))
 }
 
 /// Shared parsing for `:set` and config-file values.

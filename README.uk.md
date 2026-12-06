@@ -35,10 +35,11 @@ Vim++ стартує за **однозначні мілісекунди** — в
 - **Нумерація рядків** — за замовчуванням показуються звичайні номери; `:set relativenumber` перемикає інші рядки на відстань від курсора.
 - **Таби → буфери**, `gt` / `gT`, `<C-n>` / `<C-p>`, `:b[!]`, `:bd`, `:bn`, `:bp`, `:e файл`.
 - **Файловий оглядач** — `Ctrl-b` відкриває/фокусує; `j/k` навігація, `Enter`/`l` відкриває файли і провалюється в теки, `h` піднімається.
-- **Підсвітка синтаксису** — вбудований lexer без зовнішніх залежностей: Rust, JS/TS, Python, C, Go, Lua, HTML, CSS, JSON, TOML, Markdown, SQL, YAML, Shell. Зміщення токенів говорять по-юнікодовому (літери, не байти!).
+- **Підсвітка синтаксису** — вбудований лексер без зовнішніх залежностей: Rust, JS/TS, Python, C/C++/C#, Go, Java, PHP, Lua, HTML, CSS, JSON, TOML, Markdown, SQL, YAML, Shell. Зміщення токенів рахуються в символах Unicode.
 - **Автодоповнення слів** у Insert — попап зі слів буфера, `<Tab>` приймає, `<C-n>`/`<C-p>` гортає.
 - **Попап доповнення команд** — `:set <Tab>` гортає `number`, `relativenumber`, `tabstop`, ...
-- **Тема** — палітра Nordic; кольори можна перевизначити в `config.toml`. Для очікуваного вигляду оберіть у терміналі шрифт **JetBrains Mono**.
+- **Теми** — Nordic, Tokyo Night, Catppuccin, Gruvbox, One Dark, Dracula і Solarized Dark. `Shift-T` перемикає палітри, `:colorscheme назва` обирає тему; вибір зберігається в `~/.vimplus/config.toml`.
+- **Створення файлів і тек** — `Ctrl-M` відкриває діалог; введи шлях із розширенням, наприклад `src/main.rs`, або натисни `Tab`, щоб створити теку.
 - **Довідка** — натисніть `[ HELP ]`, клавішу `F1` або введіть `:help`, щоб переглянути повний опис функцій і клавіш.
 - **Нативні Lua-плагіни** — див. нижче.
 
@@ -66,6 +67,12 @@ curl -fsSL https://raw.githubusercontent.com/neofetch-tech/vimpp/main/scripts/in
 irm https://raw.githubusercontent.com/neofetch-tech/vimpp/main/scripts/install-windows.ps1 | iex
 ```
 
+**macOS (Apple Silicon і Intel)**:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/neofetch-tech/vimpp/main/scripts/install-macos.sh | sh
+```
+
 Інсталятор додає `vimpp` у користувацький `PATH`. Відкрий новий термінал, після чого запускай `vimpp`, `vimpp .` або `vimpp шлях/до/файлу`.
 
 ```sh
@@ -79,7 +86,7 @@ cargo build --release
 
 ### Ручне створення файлів релізу
 
-На Linux виконай `sh scripts/package-linux.sh`. Скрипт створить `dist/vimpp-0.2.0-linux-x86_64.tar.gz` з програмою, README та ліцензією. У Windows PowerShell виконай `./scripts/build-windows.ps1` — він збере `dist/vimpp-0.2.0-windows-x86_64.exe`. Версія у назві береться з `Cargo.toml`.
+На Linux виконай `sh scripts/package-linux.sh`, на macOS — `sh scripts/package-macos.sh`, а у Windows PowerShell — `./scripts/build-windows.ps1`. Скрипти створять версійні файли у `dist/`; назва містить версію з `Cargo.toml` і платформу.
 
 Щоб запускати програму командою `vimpp` з будь-якої теки, у корені проєкту виконай:
 
@@ -90,7 +97,7 @@ vimpp src/main.rs
 
 Cargo встановлює команду в `~/.cargo/bin` (Windows: `%USERPROFILE%\.cargo\bin`). Якщо термінал не знаходить `vimpp`, додай цю теку до `PATH` і відкрий термінал знову.
 
-## Клавіші (шпаргалка v0.2)
+## Клавіші (шпаргалка v0.4)
 
 | Режим | Клавіші |
 |---|---|
@@ -100,7 +107,8 @@ Cargo встановлює команду в `~/.cargo/bin` (Windows: `%USERPROF
 | Visual | `v`/`V`, `d`, `y`, `c`, тип виділення міняється `v`/`V` |
 | Пошук | `/текст⏎`, далі `n` / `N` |
 | Буфери | `gt`, `gT`, `<C-n>`, `<C-p>`, `:bn`, `:bp`, `:b 2`, `:bd!` |
-| Файли | `<C-b>` (оглядач), `:e шлях`, `:w [файл]`, `:wq`, `:x` |
+| Файли | `<C-b>` (оглядач), `<C-m>` (створити), `:e шлях`, `:w [файл]`, `:wq`, `:x` |
+| Теми | `Shift-T` перемикає 7 тем; `:colorscheme nordic|tokyonight|catppuccin|gruvbox|one-dark|dracula|solarized` |
 | Старт і теки | Меню клавіш показується при кожному запуску; `Ctrl-K`, потім `O` — ввести шлях теки |
 | Опції | `:set number`, `:set nonumber`, `:set tabstop=2`, `:set expandtab!` |
 | Доповнення | `<Tab>`, `<C-n>`, `<C-p>` (у Insert); `<Tab>` у рядку `:` |
@@ -152,8 +160,8 @@ src/
 ├── config.rs            # міні-TOML для теми/опцій
 ├── lua.rs               # Lua-хост (вендорена Lua 5.1, один процес)
 ├── explorer.rs          # файлове дерево в сайдбарі
-├── highlight.rs         # юнікод-безпечний лексер, 14 мов
-├── theme.rs             # палітра Nordic + перевизначення
+├── highlight.rs         # юнікод-безпечний лексер, 18 мов
+├── theme.rs             # сім палітр + перевизначення
 ├── ui.rs                # рендер ratatui, таби, попапи, статус-рядок
 └── vimplus_bootstrap.lua # API `vimpp`, доступне юзер-скриптам
 ```
@@ -180,14 +188,17 @@ cargo run -- src/main.rs
 
 ## Збірки GitHub і релізи
 
-`.github/workflows/build.yml` збирає програми для Windows і Linux після кожного push. Для публікації файлів оновіть версію в `Cargo.toml`, створіть тег і надішліть його:
+`.github/workflows/build.yml` збирає програми для Linux, macOS (Apple Silicon та Intel) і Windows після кожного push. Щоб створити GitHub Release `0.4.0` з файлами для завантаження, виконай:
 
 ```sh
-git tag v0.2.0
-git push origin v0.2.0
+git add -A
+git commit -m "Release Vim++ 0.4.0"
+git tag v0.4.0
+git push origin main
+git push origin v0.4.0
 ```
 
-Workflow створить GitHub Release з версійними файлами Linux `.tar.gz` і Windows `.exe`. Журнали збірки доступні у вкладці **Actions**.
+Workflow створить GitHub Release з інсталяційними файлами для Linux, macOS і Windows. Журнали збірки доступні у вкладці **Actions**.
 
 ## Ліцензія
 

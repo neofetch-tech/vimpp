@@ -25,6 +25,14 @@ jobs:
             label: Windows x86_64
             asset: windows-x86_64
             upload: dist/vimpp-*-windows-x86_64.exe
+          - os: macos-latest
+            label: macOS arm64
+            asset: macos-aarch64
+            upload: dist/vimpp-*-macos-aarch64.tar.gz
+          - os: macos-15-intel
+            label: macOS x86_64
+            asset: macos-x86_64
+            upload: dist/vimpp-*-macos-x86_64.tar.gz
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -35,6 +43,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/build-windows.ps1
+      - name: Build and package macOS release
+        if: runner.os == 'macOS'
+        run: sh scripts/package-macos.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}

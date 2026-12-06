@@ -23,6 +23,10 @@ pub enum Language {
     Shell,
     Go,
     C,
+    Cpp,
+    CSharp,
+    Java,
+    Php,
     Lua,
     Sql,
     Yaml,
@@ -48,7 +52,11 @@ impl Language {
             "py" | "pyi" => Self::Python,
             "sh" | "bash" | "zsh" | "fish" => Self::Shell,
             "go" => Self::Go,
-            "c" | "h" | "cc" | "cpp" | "cxx" | "hpp" => Self::C,
+            "c" | "h" => Self::C,
+            "cc" | "cpp" | "cxx" | "hpp" | "hh" | "hxx" => Self::Cpp,
+            "cs" | "csx" => Self::CSharp,
+            "java" => Self::Java,
+            "php" => Self::Php,
             "lua" => Self::Lua,
             "sql" => Self::Sql,
             "yaml" | "yml" => Self::Yaml,
@@ -71,6 +79,10 @@ impl Language {
             Self::Shell => "Shell",
             Self::Go => "Go",
             Self::C => "C",
+            Self::Cpp => "C++",
+            Self::CSharp => "C#",
+            Self::Java => "Java",
+            Self::Php => "PHP",
             Self::Lua => "Lua",
             Self::Sql => "SQL",
             Self::Yaml => "YAML",
@@ -93,6 +105,10 @@ impl Language {
             Self::Shell => "sh",
             Self::Go => "go",
             Self::C => "c",
+            Self::Cpp => "cpp",
+            Self::CSharp => "cs",
+            Self::Java => "java",
+            Self::Php => "php",
             Self::Lua => "lua",
             Self::Sql => "sql",
             Self::Yaml => "yaml",
@@ -115,6 +131,10 @@ impl Language {
             Self::Shell => theme.mint,
             Self::Go => theme.cyan,
             Self::C => theme.blue,
+            Self::Cpp => theme.blue,
+            Self::CSharp => theme.purple,
+            Self::Java => theme.orange,
+            Self::Php => theme.purple,
             Self::Lua => theme.purple,
             Self::Sql => theme.orange,
             Self::Yaml => theme.red,
@@ -261,6 +281,10 @@ impl Language {
                 "while", "do", "switch", "case", "default", "break", "continue", "return", "goto",
                 "sizeof", "extern", "volatile", "register", "inline",
             ],
+            Self::Cpp => &["alignas", "alignof", "auto", "bool", "class", "constexpr", "decltype", "delete", "explicit", "friend", "namespace", "new", "noexcept", "nullptr", "operator", "private", "protected", "public", "template", "this", "throw", "try", "typename", "using", "virtual", "override", "int", "char", "void", "struct", "enum", "return", "if", "else", "for", "while", "const", "static"],
+            Self::CSharp => &["abstract", "as", "async", "await", "base", "bool", "break", "byte", "case", "catch", "char", "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "false", "finally", "float", "for", "foreach", "if", "int", "interface", "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override", "private", "protected", "public", "readonly", "return", "sealed", "short", "static", "string", "struct", "switch", "this", "throw", "true", "try", "using", "var", "virtual", "void", "while"],
+            Self::Java => &["abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const", "continue", "default", "do", "double", "else", "enum", "extends", "final", "finally", "float", "for", "if", "implements", "import", "instanceof", "int", "interface", "long", "native", "new", "package", "private", "protected", "public", "return", "short", "static", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void", "volatile", "while"],
+            Self::Php => &["abstract", "and", "array", "as", "break", "callable", "case", "catch", "class", "clone", "const", "continue", "declare", "default", "do", "else", "elseif", "extends", "final", "finally", "for", "foreach", "function", "if", "implements", "interface", "namespace", "new", "or", "private", "protected", "public", "return", "static", "switch", "throw", "trait", "try", "use", "var", "while", "yield"],
             Self::Lua => &[
                 "local", "function", "end", "if", "then", "else", "elseif", "for", "while", "do",
                 "repeat", "until", "return", "break", "in", "and", "or", "not", "goto",
@@ -339,14 +363,25 @@ pub fn highlight_line(language: Language, text: &str) -> Vec<Token> {
         Language::Json => json(&chars, &mut tokens),
         _ => code(language, &chars, &mut tokens),
     }
-    merge(tokens)
+    merge(tokens, chars.len())
 }
 
-fn merge(tokens: Vec<Token>) -> Vec<Token> {
+fn merge(tokens: Vec<Token>, line_len: usize) -> Vec<Token> {
     let mut merged: Vec<Token> = Vec::with_capacity(tokens.len());
     for token in tokens {
         if token.start >= token.end {
             continue;
+        }
+        // Lexers intentionally emit spans only for recognized syntax. Fill
+        // the gaps with plain text so whitespace and punctuation are rendered
+        // instead of silently disappearing from the editor.
+        let next_start = merged.last().map(|last| last.end).unwrap_or(0);
+        if token.start > next_start {
+            merged.push(Token {
+                start: next_start,
+                end: token.start,
+                kind: TokenKind::Plain,
+            });
         }
         match merged.last_mut() {
             Some(last) if last.end == token.start && last.kind == token.kind => {
@@ -354,6 +389,14 @@ fn merge(tokens: Vec<Token>) -> Vec<Token> {
             }
             _ => merged.push(token),
         }
+    }
+    let covered = merged.last().map(|last| last.end).unwrap_or(0);
+    if covered < line_len {
+        merged.push(Token {
+            start: covered,
+            end: line_len,
+            kind: TokenKind::Plain,
+        });
     }
     merged
 }
@@ -451,14 +494,18 @@ fn code(language: Language, chars: &[char], out: &mut Vec<Token>) {
         | Language::JavaScript
         | Language::TypeScript
         | Language::Go
-        | Language::C => Some("//"),
+        | Language::C
+        | Language::Cpp
+        | Language::CSharp
+        | Language::Java
+        | Language::Php => Some("//"),
         Language::Python | Language::Shell | Language::Toml | Language::Yaml => Some("#"),
         Language::Lua | Language::Sql => Some("--"),
         _ => None,
     };
     let has_block_comments = matches!(
         language,
-        Language::Rust | Language::JavaScript | Language::TypeScript | Language::Go | Language::C
+        Language::Rust | Language::JavaScript | Language::TypeScript | Language::Go | Language::C | Language::Cpp | Language::CSharp | Language::Java | Language::Php
     );
 
     let mut i = 0;
@@ -536,6 +583,12 @@ fn is_operator(c: char) -> bool {
             | ';'
             | ','
             | '.'
+            | '('
+            | ')'
+            | '['
+            | ']'
+            | '{'
+            | '}'
     )
 }
 

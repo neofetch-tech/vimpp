@@ -100,6 +100,10 @@ pub struct App {
     pub help_scroll: u16,
     pub welcome_open: bool,
     pub pending_ctrl_k: bool,
+    pub create_open: bool,
+    pub create_dir: bool,
+    pub create_path: String,
+    pub theme_index: usize,
 }
 
 impl App {
@@ -130,6 +134,10 @@ impl App {
             help_scroll: 0,
             welcome_open: false,
             pending_ctrl_k: false,
+            create_open: false,
+            create_dir: false,
+            create_path: String::new(),
+            theme_index: 0,
         }
     }
 
@@ -274,6 +282,17 @@ impl App {
     // ---- dispatch --------------------------------------------------------
 
     pub fn handle_key(&mut self, key: KeyEvent) {
+        if self.create_open {
+            match key.code {
+                KeyCode::Esc => self.create_open = false,
+                KeyCode::Tab => self.create_dir = !self.create_dir,
+                KeyCode::Enter => self.create_entry(),
+                KeyCode::Backspace => { self.create_path.pop(); }
+                KeyCode::Char(c) if !key.modifiers.contains(KeyModifiers::CONTROL) => self.create_path.push(c),
+                _ => {}
+            }
+            return;
+        }
         if self.welcome_open {
             self.welcome_open = false;
         }
@@ -315,6 +334,24 @@ impl App {
             self.help_open = true;
             self.help_scroll = 0;
             return;
+        }
+        if self.mode == Mode::Normal && !self.explorer.focused {
+            if key.modifiers.contains(KeyModifiers::CONTROL) && matches!(key.code, KeyCode::Char('m' | 'M')) {
+                self.create_open = true;
+                self.create_dir = false;
+                self.create_path.clear();
+                return;
+            }
+            if key.modifiers.contains(KeyModifiers::SHIFT) && key.code == KeyCode::Char('T') {
+                self.theme_index = (self.theme_index + 1) % Theme::NAMES.len();
+                let name = Theme::NAMES[self.theme_index];
+                self.theme = Theme::named(name);
+                match crate::config::save_theme(name) {
+                    Ok(()) => self.set_message(format!("Colorscheme: {name} (saved)")),
+                    Err(e) => self.set_message(format!("Colorscheme: {name}; couldn't save: {e}")),
+                }
+                return;
+            }
         }
         if !matches!(self.mode, Mode::Command { .. }) && !self.explorer.focused {
             if let Some(notation) = keys::notation_of(&key) {
@@ -377,6 +414,38 @@ impl App {
         }
         self.after_key();
     }
+
+    fn create_entry(&mut self) {
+        let raw = self.create_path.trim();
+        if raw.is_empty() {
+            self.set_message("Enter a file or folder name");
+            return;
+        }
+        let input = PathBuf::from(raw);
+        let path = if input.is_absolute() { input } else { self.explorer.dir.join(input) };
+        let result = if self.create_dir {
+            std::fs::create_dir_all(&path)
+            } else {
+            if path.exists() {
+                Err(std::io::Error::new(std::io::ErrorKind::AlreadyExists, "a file or folder already exists"))
+            } else if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).and_then(|_| std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map(|_| ()))
+            } else {
+                std::fs::OpenOptions::new().write(true).create_new(true).open(&path).map(|_| ())
+            }
+        };
+        match result {
+            Ok(()) => {
+                if !self.create_dir { self.open_path(&path); }
+                self.explorer.dir = path.parent().unwrap_or(&path).to_path_buf();
+                self.explorer.refresh();
+                self.set_message(format!("Created: {}", path.display()));
+                self.create_open = false;
+            }
+            Err(e) => self.set_message(format!("Could not create: {e}")),
+        }
+    }
+
 
     fn after_key(&mut self) {
         // Closing the last buffer sets `should_quit`; the event handler still

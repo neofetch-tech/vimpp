@@ -23,6 +23,12 @@ fn cur(app: &App) -> &Buffer {
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
+    // Repaint the whole terminal so the active colorscheme owns the canvas,
+    // including unused editor rows below the current buffer contents.
+    frame.render_widget(
+        Block::default().style(Style::default().bg(app.theme.bg)),
+        area,
+    );
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -69,6 +75,28 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     draw_status(frame, app, chunks[2]);
     draw_cmdline(frame, app, chunks[3]);
     draw_popups(frame, app, chunks[3], editor_area);
+    if app.create_open {
+        draw_create_dialog(frame, app, editor_area);
+    }
+}
+
+fn draw_create_dialog(frame: &mut Frame, app: &App, area: Rect) {
+    let t = &app.theme;
+    let width = area.width.min(68).max(24);
+    let height = area.height.min(9).max(5);
+    let rect = Rect { x: area.x + area.width.saturating_sub(width) / 2,
+        y: area.y + area.height.saturating_sub(height) / 2, width, height };
+    let kind = if app.create_dir { "Folder" } else { "File" };
+    let lines = vec![
+        Line::from(Span::styled(format!("Create {kind}  (Tab: switch type)"), Style::default().fg(t.cyan))),
+        Line::from(format!("Path: {}▏", app.create_path)),
+        Line::from(Span::styled("Popular extensions: .rs .js .ts .py .c .cpp .cs .go .java .php", Style::default().fg(t.muted))),
+        Line::from("Enter: create   Esc: cancel"),
+    ];
+    frame.render_widget(Clear, rect);
+    frame.render_widget(Paragraph::new(lines).block(Block::default().borders(Borders::ALL)
+        .border_type(BorderType::Rounded).border_style(Style::default().fg(t.accent))
+        .title(" New file or folder ")).style(Style::default().fg(t.text).bg(t.bg)), rect);
 }
 
 fn draw_welcome(frame: &mut Frame, app: &App, area: Rect) {
@@ -142,13 +170,14 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
         Line::from(Span::styled("FILES AND PROJECT TREE", Style::default().fg(t.cyan).add_modifier(Modifier::BOLD))),
         Line::from("Ctrl-B opens the file tree. j/k select; Enter/l opens; h goes to the parent folder; q leaves the tree."),
         Line::from(":e path opens a file; :w path saves as. :q! quits without saving."),
-        Line::from("gt/gT or Ctrl-N/Ctrl-P switch open files. :bn/:bp do the same; :enew creates a blank buffer."),
+        Line::from("gt/gT or Ctrl-N/Ctrl-P switch open files. :bn/:bp do the same; :enew creates a blank buffer. Ctrl-M creates a file or folder."),
         Line::from(""),
         Line::from(Span::styled("SETTINGS", Style::default().fg(t.cyan).add_modifier(Modifier::BOLD))),
         Line::from("Absolute line numbers are on by default. :set relativenumber shows cursor distances; :set norelativenumber turns them off."),
         Line::from(":set number / :set nonumber shows or hides line numbers. :set tabstop=N changes indentation width."),
-        Line::from("Syntax highlighting: Rust, JS/TS, Python, C, Go, Lua, HTML, CSS, JSON, TOML, Markdown, SQL, YAML, and Shell."),
-        Line::from("Lua plugins load from ~/.vimplus/init.lua. Nordic colors are in config.toml; choose JetBrains Mono in terminal settings."),
+        Line::from("Syntax highlighting: Rust, JS/TS, Python, C/C++/C#, Go, Java, PHP, Lua, HTML, CSS, JSON, TOML, Markdown, SQL, YAML, and Shell."),
+        Line::from("Shift-T cycles 7 themes and saves the choice. :colorscheme selects one directly."),
+        Line::from("Lua plugins load from ~/.vimplus/init.lua. Choose JetBrains Mono in terminal settings."),
         Line::from("F1 or [ HELP ] opens this guide. Esc closes it; Up/Down scroll."),
     ];
     frame.render_widget(Clear, area);
@@ -595,6 +624,7 @@ fn draw_cmdline(frame: &mut Frame, app: &App, area: Rect) {
 // ---- popups -----------------------------------------------------------------------
 
 fn draw_popups(frame: &mut Frame, app: &App, cmdline: Rect, editor: Rect) {
+    if app.create_open { return; }
     match app.mode {
         Mode::Command { search: false } => {
             let Some(items) = app.cmd_completions.clone() else {
